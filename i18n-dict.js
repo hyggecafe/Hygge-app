@@ -1,5 +1,6 @@
 /* Arabic → English for the whole app. Longer phrases win over shorter ones. */
 export const DICT = {
+  'شكراً لزيارتكم': 'Thank you for visiting',
   'المبلغ أقل من سعر الأصناف بالمنيو': 'Amount is below the menu price of the items',
   'ما يمكن التفعيل: سعر الأصناف بالمنيو': "Can't activate: menu price of the items",
   '، والمبلغ': ', amount',
