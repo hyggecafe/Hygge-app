@@ -1,0 +1,221 @@
+rules_version = '2';
+// Local Cafe: who may read and write what.
+// Customers (not signed in): read the menu, send an order, follow their own order by its link, check a coupon or gift code.
+// Staff (signed in, with a record in /staff): only the sections their permissions allow.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function staffDoc() { return get(/databases/$(database)/documents/staff/$(request.auth.uid)).data; }
+    function isStaff() { return signedIn() && exists(/databases/$(database)/documents/staff/$(request.auth.uid)) && staffDoc().active == true; }
+    function can(p) { return isStaff() && (staffDoc().role == 'owner' || staffDoc().perms.hasAny([p])); }
+    function isOwner() { return isStaff() && staffDoc().role == 'owner'; }
+    function setupDone() { return exists(/databases/$(database)/documents/meta/setup); }
+
+    // Café settings and menu: everyone reads, only permitted staff edit.
+    match /settings/{id} {
+      allow read: if true;
+      allow write: if can('settings') || (id == 'loyalty' && can('customers'));
+    }
+    match /cats/{id} {
+      allow read: if true;
+      allow write: if can('products');
+    }
+    match /products/{id} {
+      allow read: if true;
+      allow write: if can('products');
+      // «نفد اليوم»: order staff may switch only the sold-out mark.
+      allow update: if can('orders') && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['soldOut']) && request.resource.data.soldOut is string && request.resource.data.soldOut.size() <= 10;
+    }
+    // Ratings after pickup: anyone with the order link, once per delivered order; only the owner reads them.
+    match /ratings/{id} {
+      allow create: if exists(/databases/$(database)/documents/orders/$(id))
+        && get(/databases/$(database)/documents/orders/$(id)).data.status == 'delivered'
+        && request.resource.data.keys().hasOnly(['stars', 'comment', 'at', 'no', 'phone'])
+        && request.resource.data.stars is int && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+        && request.resource.data.comment is string && request.resource.data.comment.size() <= 300
+        && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+        && request.resource.data.no == get(/databases/$(database)/documents/orders/$(id)).data.no;
+      allow read, delete: if isStaff() && staffDoc().role == 'owner';
+    }
+
+    // First owner account: allowed once, before setup exists.
+    match /meta/setup {
+      allow read: if true;
+      allow create: if signedIn() && !setupDone() && request.resource.data.owner == request.auth.uid;
+    }
+    // Order number counter: may only go up by one.
+    match /meta/counter {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == 101;
+      allow update: if request.resource.data.keys().hasOnly(['n']) && request.resource.data.n == resource.data.n + 1;
+    }
+
+    // Online payment (Amwal Pay): the owner sets merchant and terminal ids; the secure key can be written but never read back (only the server function reads it).
+    match /pay/{id} {
+      allow read, write: if isStaff() && staffDoc().role == 'owner';
+    }
+    match /report/{id} {
+      allow read, write: if isStaff() && staffDoc().role == 'owner';
+    }
+    match /paykeys/{id} {
+      allow read: if false;
+      allow write: if isStaff() && staffDoc().role == 'owner';
+    }
+
+    // Audit log: staff add a line about their own action; only the owner (or the audit permission) reads it; nobody edits or deletes it.
+    match /audit/{id} {
+      allow read: if can('audit');
+      allow create: if isStaff() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['at', 'uid', 'by', 'act', 'what', 'd'])
+        && request.resource.data.at is int && request.resource.data.act is string && request.resource.data.act.size() <= 40
+        && request.resource.data.what is string && request.resource.data.what.size() <= 200 && request.resource.data.d is string && request.resource.data.d.size() <= 300;
+      allow update, delete: if false;
+    }
+
+    // Staff records and permissions.
+    match /staff/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || can('staff'));
+      allow create: if (signedIn() && request.auth.uid == uid && !setupDone()
+                        && getAfter(/databases/$(database)/documents/meta/setup).data.owner == uid
+                        && request.resource.data.role == 'owner')
+                    || isOwner()
+                    || (can('staff') && request.resource.data.role != 'owner');
+      // Only the owner may make or change an owner; other staff managers can't promote themselves or lock the owner out.
+      allow update: if isOwner() || (can('staff') && resource.data.role != 'owner' && request.resource.data.role != 'owner');
+      allow delete: if isOwner() || (can('staff') && resource.data.role != 'owner');
+    }
+
+    // Orders.
+    function okNum(x) { return x is number && x >= 0 && x < 1000; }
+    function okPlace(d) {
+      return (!('otype' in d) || d.otype in ['car', 'table', 'delivery'])
+        && (!('table' in d) || (d.table is string && d.table.size() <= 10))
+        && (!('addr' in d) || (d.addr is string && d.addr.size() <= 200))
+        && (!('loc' in d) || (d.loc is string && d.loc.size() <= 60));
+    }
+    function validOrder(d) {
+      return d.keys().hasOnly(['no', 'at', 'items', 'sub', 'disc', 'coupon', 'gift', 'giftUse', 'total', 'vat', 'pay', 'source', 'status', 'paid', 'name', 'phone', 'car', 'note', 'staffId', 'giftDone', 'giftFor', 'receipt', 'rcpt', 'otype', 'table', 'addr', 'loc'])
+        && okPlace(d)
+        && (!('receipt' in d) || (d.receipt is string && d.receipt.size() < 700000))
+        && d.no == getAfter(/databases/$(database)/documents/meta/counter).data.n
+        && d.at is number && d.at > request.time.toMillis() - 600000 && d.at < request.time.toMillis() + 600000
+        && d.items is list && d.items.size() > 0 && d.items.size() <= 40
+        && okNum(d.sub) && okNum(d.disc) && okNum(d.giftUse) && okNum(d.total) && okNum(d.vat)
+        && d.status == 'new' && d.giftDone == false
+        && d.name is string && d.name.size() <= 60 && d.phone is string && d.phone.size() <= 20 && d.note is string && d.note.size() <= 200
+        && (d.coupon == '' || get(/databases/$(database)/documents/coupons/$(d.coupon)).data.active == true)
+        && (d.gift == '' || get(/databases/$(database)/documents/gifts/$(d.gift)).data.balance >= d.giftUse)
+        && (!('giftFor' in d) || (get(/databases/$(database)/documents/gifts/$(d.giftFor)).data.status == 'pending'
+             && get(/databases/$(database)/documents/gifts/$(d.giftFor)).data.amount == d.total));
+    }
+    match /orders/{id} {
+      allow get: if true;
+      allow list: if can('orders') || can('dashboard') || can('sales') || can('customers') || can('staff') || can('pos') || can('reports');
+      allow create: if validOrder(request.resource.data) && (
+          (request.resource.data.source == 'qr' && request.resource.data.pay in ['atcar', 'cash', 'card', 'bank', 'gift', 'online'] && request.resource.data.paid == false && request.resource.data.staffId == '')
+          || (request.resource.data.source == 'pos' && can('pos') && request.resource.data.staffId == request.auth.uid));
+      allow update: if can('orders') || can('pos') || (
+          // «وصلت»: the customer of a car order tells staff they have arrived (only this field).
+          resource.data.source == 'qr' && resource.data.status in ['new', 'preparing', 'ready']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['arrived'])
+          && request.resource.data.arrived is int && request.resource.data.arrived <= request.time.toMillis() + 60000
+        ) || (
+          // The customer may change their own QR order until preparing starts.
+          resource.data.status == 'new' && resource.data.source == 'qr' && resource.data.paid == false
+          && !('giftFor' in resource.data) && resource.data.gift == ''
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['items', 'sub', 'disc', 'total', 'vat', 'pay', 'car', 'phone', 'note', 'edited', 'receipt', 'rcpt', 'otype', 'table', 'addr', 'loc'])
+          && okPlace(request.resource.data)
+          && request.resource.data.items is list && request.resource.data.items.size() > 0 && request.resource.data.items.size() <= 40
+          && okNum(request.resource.data.sub) && okNum(request.resource.data.disc) && okNum(request.resource.data.total) && okNum(request.resource.data.vat)
+          && request.resource.data.pay in ['atcar', 'cash', 'card', 'bank']
+          && (!('receipt' in request.resource.data) || (request.resource.data.receipt is string && request.resource.data.receipt.size() < 700000))
+          && request.resource.data.phone is string && request.resource.data.phone.size() <= 20
+          && request.resource.data.note is string && request.resource.data.note.size() <= 200);
+      allow delete: if can('invedit');
+    }
+
+    // Bank-transfer receipt photos, kept out of the order so staff screens load fast.
+    // The customer adds one with their bank-transfer order (or changes it while the order is new); anyone with the order's id may open it, like the order itself.
+    match /receipts/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if request.resource.data.keys().hasOnly(['img', 'at'])
+        && request.resource.data.img is string && request.resource.data.img.size() < 700000
+        && (can('orders') || (getAfter(/databases/$(database)/documents/orders/$(id)).data.pay == 'bank'
+            && getAfter(/databases/$(database)/documents/orders/$(id)).data.paid == false
+            && getAfter(/databases/$(database)/documents/orders/$(id)).data.status == 'new'));
+      allow delete: if can('invedit') || can('orders');
+    }
+
+    // Coupons: anyone can check one code; each order may add one use.
+    match /coupons/{code} {
+      allow get: if true;
+      allow list, create, delete: if can('coupons');
+      allow update: if can('coupons')
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used']) && request.resource.data.used == resource.data.used + 1);
+    }
+
+    // Gift cards: anyone with the code can see it; staff issue and redeem.
+    match /gifts/{code} {
+      allow get: if true;
+      allow list: if can('gifts') || can('dashboard') || can('reports');
+      allow delete: if can('gifts');
+      // Staff issue active cards; a customer may only request a card that waits for payment.
+      allow create: if can('gifts') || (
+        request.resource.data.keys().hasOnly(['from', 'to', 'toPhone', 'msg', 'items', 'amount', 'balance', 'at', 'paid', 'status', 'by'])
+        && (!('items' in request.resource.data) || (request.resource.data.items is list && request.resource.data.items.size() >= 1 && request.resource.data.items.size() <= 15))
+        && request.resource.data.status == 'pending' && request.resource.data.paid == false && request.resource.data.balance == 0
+        && request.resource.data.amount is number && request.resource.data.amount >= 0.1 && request.resource.data.amount <= 50
+        && request.resource.data.from is string && request.resource.data.from.size() <= 60
+        && request.resource.data.to is string && request.resource.data.to.size() <= 60
+        && request.resource.data.toPhone is string && request.resource.data.toPhone.size() <= 20
+        && request.resource.data.msg is string && request.resource.data.msg.size() <= 200
+        && code.size() >= 8);
+      allow update: if can('gifts') || can('invedit') || ((can('orders') || can('pos')) && (
+          // using a gift on an order: the balance may only go down
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['balance']) && request.resource.data.balance is number && request.resource.data.balance >= 0 && request.resource.data.balance <= resource.data.balance)
+          // activating a gift a customer bought: at most the amount they ordered
+          || (resource.data.status == 'pending' && request.resource.data.status == 'active'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'paid', 'balance', 'by', 'paidAt'])
+              && request.resource.data.balance is number && request.resource.data.balance <= resource.data.amount)));
+    }
+
+    // Back office.
+    // Finance: cash boxes and bank accounts, and their movements (daily close and purchase invoices post here too).
+    match /accounts/{id} {
+      allow read: if can('finance') || can('sales') || can('purchases') || can('reports');
+      allow write: if can('finance');
+    }
+    match /txns/{id} {
+      allow read: if can('finance') || can('sales') || can('purchases') || can('reports');
+      allow create, update: if can('finance') || can('sales') || can('purchases');
+      allow delete: if can('finance') || can('purchases');
+    }
+    match /porders/{id} {
+      allow read, write: if can('purchases');
+    }
+    match /purchases/{id} {
+      allow read: if can('purchases') || can('dashboard') || can('reports');
+      allow write: if can('purchases');
+    }
+    match /customers/{id} {
+      allow read, write: if can('customers');
+      allow read: if can('reports');
+      // Staff who hand over an order add the customer's loyalty points (points may only go up here).
+      allow create: if (can('orders') || can('pos')) && request.resource.data.keys().hasOnly(['name', 'phone', 'points', 'earned', 'last'])
+        && request.resource.data.points is int && request.resource.data.points >= 0 && request.resource.data.points <= 10000;
+      allow update: if (can('orders') || can('pos')) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'phone', 'points', 'earned', 'last'])
+        && request.resource.data.points is int && request.resource.data.points >= resource.data.get('points', 0) && request.resource.data.points <= resource.data.get('points', 0) + 10000;
+    }
+    // Loyalty points history.
+    match /plog/{id} {
+      allow read: if can('customers') || can('reports');
+      allow create: if can('customers') || can('orders') || can('pos');
+    }
+    match /closes/{id} {
+      allow read, write: if can('sales');
+      allow read: if can('reports');
+    }
+  }
+}
