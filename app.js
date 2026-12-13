@@ -3,7 +3,7 @@
 import * as F from './fb.js';
 import * as CFG from './firebase-config.js';
 const {firebaseConfig} = CFG; const CAFE = CFG.CAFE || {}; /* CAFE.sampleMenu: Local Cafe's photo menu button (menu/ folder) */
-import {DICT} from './i18n-dict.js?v=1797128266';
+import {DICT} from './i18n-dict.js?v=1797128593';
 {
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -655,7 +655,8 @@ function renderMenu(bannerText) {
     <div class="feats">${posMode ? '' : curType() ? `<button type="button" class="otchip" data-act="otype"><i data-lucide="${OTYPE[curType()][1]}"></i>${OTYPE[curType()][0]}${oTypes().length > 1 ? '<i data-lucide="chevron-down"></i>' : ''}</button>` : ''}<span><i data-lucide="clock"></i>جاهز بدقائق</span></div></div></div></header>
   ${editing && !posMode ? `<div class="banner"><div class="card"><i data-lucide="pencil"></i><span>تعدّل طلبك رقم ${editing.no}. أضف أو شيل الأصناف ثم احفظ</span><button class="btn sm" data-act="edit-cancel" style="color:var(--ink);background:#fff;flex:none">إلغاء التعديل</button></div></div>` : ''}
   ${bannerText || cartMeta.coupon ? `<div class="banner"><div class="card"><i data-lucide="ticket-percent"></i><span>${bannerText || `كوبون ${esc(cartMeta.coupon.code)} مفعّل على طلبك`}</span></div></div>` : ''}
-  <nav class="cats"><div class="cats-in">${cats.map(c => `<button class="chip ${catSel === c.id ? 'on' : ''}" data-cat="${esc(c.id)}"><i data-lucide="${CAT_ICON[c.id] || 'coffee'}"></i>${esc(c.name)}</button>`).join('')}<span class="vtog" role="group" aria-label="طريقة العرض"><button type="button" class="${mView === 'list' ? 'on' : ''}" data-act="mview" data-v="list" aria-label="قائمة" aria-pressed="${mView === 'list'}"><i data-lucide="list"></i></button><button type="button" class="${mView === 'grid' ? 'on' : ''}" data-act="mview" data-v="grid" aria-label="شبكة" aria-pressed="${mView === 'grid'}"><i data-lucide="layout-grid"></i></button></span></div></nav>
+  <div class="vbar"><span class="vtog" role="group" aria-label="طريقة العرض"><button type="button" class="${mView === 'list' ? 'on' : ''}" data-act="mview" data-v="list" aria-label="قائمة" aria-pressed="${mView === 'list'}"><i data-lucide="list"></i></button><button type="button" class="${mView === 'grid' ? 'on' : ''}" data-act="mview" data-v="grid" aria-label="شبكة" aria-pressed="${mView === 'grid'}"><i data-lucide="layout-grid"></i></button></span></div>
+  <nav class="cats"><div class="cats-in">${cats.map(c => `<button class="chip ${catSel === c.id ? 'on' : ''}" data-cat="${esc(c.id)}"><i data-lucide="${CAT_ICON[c.id] || 'coffee'}"></i>${esc(c.name)}</button>`).join('')}</div></nav>
   <main class="menu-wrap">
    ${!posMode ? `<button class="giftpromo" data-act="gift-buy"><span class="gp-ic"><i data-lucide="gift"></i></span><span class="sp"><b>أهدِ صديقك قهوة</b><small>يوصله رابط هدية على الواتساب ويطلب فيه اللي يبي</small></span><i data-lucide="chevron-left"></i></button>` : ''}
    ${best.length ? `<section class="best"><div class="sec-h"><h2>الأكثر طلباً</h2><span class="sp"></span><button class="btn sm icon" data-scroll="1" aria-label="السابق"><i data-lucide="chevron-right"></i></button><button class="btn sm icon" data-scroll="-1" aria-label="التالي"><i data-lucide="chevron-left"></i></button></div>

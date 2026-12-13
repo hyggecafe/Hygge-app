@@ -30,8 +30,8 @@ try { var tv = JSON.parse(localStorage.getItem('lc.theme') || '{}'); for (var k 
 })();
 </script>
 <link rel="modulepreload" href="fb.js">
-<link rel="modulepreload" href="app.js?v=1797128266">
-<link rel="modulepreload" href="i18n-dict.js?v=1797128266">
+<link rel="modulepreload" href="app.js?v=1797128593">
+<link rel="modulepreload" href="i18n-dict.js?v=1797128593">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -315,7 +315,8 @@ textarea.in{min-height:80px;resize:vertical}
 .req{color:#c0262d;font-weight:700;margin-inline-start:2px}.in.bad{border-color:#c0262d;box-shadow:0 0 0 3px #c0262d22}
 .payopts{display:grid;gap:8px}.payopt{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--paper);font:inherit;font-weight:600;color:var(--ink);text-align:start}
 .payopt .box{width:22px;height:22px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;flex:none}.payopt .box svg{width:16px;height:16px;stroke-width:3}
-.vtog{flex:none;display:inline-flex;gap:2px;padding:3px;margin-inline-start:auto;border-radius:99px;border:1px solid var(--line);background:var(--paper);position:sticky;inset-inline-end:0}
+.vbar{max-width:1100px;margin:auto;padding:0 max(5vw,18px);display:flex;justify-content:flex-start}
+.vtog{flex:none;display:inline-flex;gap:2px;padding:3px;border-radius:99px;border:1px solid var(--line);background:var(--paper)}
 .vtog button{display:grid;place-items:center;width:40px;height:38px;border:0;border-radius:99px;background:none;color:var(--mute);cursor:pointer}
 .vtog button.on{background:var(--green);color:#fff}.vtog svg{width:18px;height:18px}
 .items.grid{grid-template-columns:repeat(auto-fill,minmax(min(46%,190px),1fr))}
@@ -445,7 +446,7 @@ textarea.in{min-height:80px;resize:vertical}
 <body>
 <div id="app"><div class="login"><img src="logo-green.png" alt="Hygge Coffee &amp; More" style="width:200px"></div></div>
 <div id="layer"></div>
-<script src="icons.js?v=1797128266"></script>
-<script type="module" src="app.js?v=1797128266"></script>
+<script src="icons.js?v=1797128593"></script>
+<script type="module" src="app.js?v=1797128593"></script>
 </body>
 </html>
