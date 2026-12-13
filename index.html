@@ -30,8 +30,8 @@ try { var tv = JSON.parse(localStorage.getItem('lc.theme') || '{}'); for (var k 
 })();
 </script>
 <link rel="modulepreload" href="fb.js">
-<link rel="modulepreload" href="app.js?v=1797129260">
-<link rel="modulepreload" href="i18n-dict.js?v=1797129260">
+<link rel="modulepreload" href="app.js?v=1797156311">
+<link rel="modulepreload" href="i18n-dict.js?v=1797156311">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -325,7 +325,10 @@ textarea.in{min-height:80px;resize:vertical}
 .items.grid .item .plus{bottom:8px;inset-inline-start:8px}
 .items.grid .item h3{font-size:16px}
 .items.grid .item p{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.og-card{margin-bottom:14px;display:grid;gap:12px}.og-card.off{opacity:.6}.og-card .tbl td{padding:8px}.og-card .tbl .in{min-width:0}
+.og-card{margin-bottom:14px;display:grid;gap:12px}.og-card.off{opacity:.6}.ovl{display:grid;gap:8px}
+.ovrow{display:grid;grid-template-columns:minmax(0,1fr) 120px auto auto;gap:8px 14px;align-items:end;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--paper)}
+.ovrow .f{margin:0}.ovrow .f>span{font-size:12px}.ovrow .chk{min-height:46px;white-space:nowrap}
+@media(max-width:600px){.ovrow{grid-template-columns:minmax(0,1fr) auto auto;gap:8px 10px}.ovrow .ovn{grid-column:1/-1}}
 .ov-off td{color:var(--mute)}.ov-off input[data-f=n]{text-decoration:line-through}
 .og-cats{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;border-top:1px solid var(--line);padding-top:10px}
 .prow{display:flex;align-items:center;gap:12px}
@@ -448,7 +451,7 @@ textarea.in{min-height:80px;resize:vertical}
 <body>
 <div id="app"><div class="login"><img src="logo-green.png" alt="Hygge Coffee &amp; More" style="width:200px"></div></div>
 <div id="layer"></div>
-<script src="icons.js?v=1797129260"></script>
-<script type="module" src="app.js?v=1797129260"></script>
+<script src="icons.js?v=1797156311"></script>
+<script type="module" src="app.js?v=1797156311"></script>
 </body>
 </html>

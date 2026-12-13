@@ -3,7 +3,7 @@
 import * as F from './fb.js';
 import * as CFG from './firebase-config.js';
 const {firebaseConfig} = CFG; const CAFE = CFG.CAFE || {}; /* CAFE.sampleMenu: Local Cafe's photo menu button (menu/ folder) */
-import {DICT} from './i18n-dict.js?v=1797129260';
+import {DICT} from './i18n-dict.js?v=1797156311';
 {
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1810,7 +1810,7 @@ function vOptions() {
   return PH('خيارات الأصناف', 'اللي يختاره الزبون لما يفتح الصنف. السعر يُضاف على سعر الصنف (اكتب 0 لو بدون زيادة)', `<div class="row"><button class="btn" data-act="og-new"><i data-lucide="plus"></i> مجموعة جديدة</button><button class="btn pri" data-act="og-save"><i data-lucide="check"></i> حفظ الخيارات</button></div>`) +
   E.ord.map(k => { const g = E.g[k]; return `<div class="card pad og-card ${g.off ? 'off' : ''}" data-g="${k}">
   <div class="grid3" style="align-items:end"><label class="f">اسم المجموعة<input class="in" data-f="n" value="${esc(g.n)}" placeholder="مثال: الحجم"></label><label class="chk"><input type="checkbox" data-f="multi" ${g.multi ? 'checked' : ''}> الزبون يقدر يختار أكثر من خيار</label><label class="chk"><input type="checkbox" data-f="off" ${g.off ? 'checked' : ''}> إخفاء المجموعة كلها</label></div>
-  <div class="scroll"><table class="tbl"><thead><tr><th>الخيار</th><th class="n">زيادة السعر</th>${g.multi ? '' : '<th>الافتراضي</th>'}<th>يظهر للزبون</th></tr></thead><tbody>${g.v.map((v, i) => `<tr class="${v.off ? 'ov-off' : ''}"><td><input class="in" data-v="${i}" data-f="n" value="${esc(v.n)}" placeholder="اسم الخيار"></td><td class="n"><input class="in" style="width:100px" data-v="${i}" data-f="d" inputmode="decimal" dir="ltr" value="${esc(v.d)}"></td>${g.multi ? '' : `<td><input type="radio" name="def-${k}" data-v="${i}" data-f="def" ${g.def === i ? 'checked' : ''} ${v.off ? 'disabled' : ''} aria-label="الافتراضي"></td>`}<td><label class="chk"><input type="checkbox" data-v="${i}" data-f="on" ${v.off ? '' : 'checked'}> ${v.off ? 'مخفي' : 'ظاهر'}</label></td></tr>`).join('')}</tbody></table></div>
+  <div class="ovl">${g.v.map((v, i) => `<div class="ovrow ${v.off ? 'ov-off' : ''}"><label class="f ovn"><span>اسم الخيار</span><input class="in" data-v="${i}" data-f="n" value="${esc(v.n)}" placeholder="مثال: كبير"></label><label class="f ovd"><span>زيادة السعر</span><input class="in" data-v="${i}" data-f="d" inputmode="decimal" dir="ltr" value="${esc(v.d)}"></label>${g.multi ? '' : `<label class="chk"><input type="radio" name="def-${k}" data-v="${i}" data-f="def" ${g.def === i ? 'checked' : ''} ${v.off ? 'disabled' : ''}> الافتراضي</label>`}<label class="chk"><input type="checkbox" data-v="${i}" data-f="on" ${v.off ? '' : 'checked'}> ${v.off ? 'مخفي' : 'ظاهر'}</label></div>`).join('')}</div>
   <button type="button" class="btn sm" data-act="ov-new" data-g="${k}"><i data-lucide="plus"></i> إضافة خيار</button>
   <div class="og-cats"><b class="small">تظهر في الأقسام:</b>${S.cats.map(c => `<label class="chk"><input type="checkbox" data-c="${esc(c.id)}" ${E.cats[c.id]?.includes(k) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('') || '<span class="mute small">أضف قسم أولاً</span>'}</div></div>`; }).join('') +
   `<p class="mute small">تقدر كمان تختار خيارات خاصة لصنف معيّن من شاشة تعديل الصنف. الخيار المخفي ما ينحذف، يبقى في الطلبات القديمة.</p>`;
