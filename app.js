@@ -3,7 +3,7 @@
 import * as F from './fb.js';
 import * as CFG from './firebase-config.js';
 const {firebaseConfig} = CFG; const CAFE = CFG.CAFE || {}; /* CAFE.sampleMenu: Local Cafe's photo menu button (menu/ folder) */
-import {DICT} from './i18n-dict.js?v=1797128739';
+import {DICT} from './i18n-dict.js?v=1797129260';
 {
 const $ = (s, r = document) => r.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -97,9 +97,9 @@ const SUB = {
   purchases: [['purchases', 'فواتير المشتريات', 'file-text'], ['porders', 'أوامر الشراء', 'clipboard-list']],
   finance: [['finance', 'الخزائن والبنوك', 'banknote']],
   customers: [['customers', 'قائمة العملاء', 'users'], ['loyalty', 'نقاط الولاء', 'star'], ['coupons', 'الكوبونات', 'ticket-percent'], ['ratings', 'التقييمات', 'smile']],
-  products: [['products', 'الأصناف والأقسام', 'list'], ['!cat-new', 'إضافة قسم', 'folder-plus'], ['!prod-new', 'إضافة صنف', 'plus']],
+  products: [['products', 'الأصناف والأقسام', 'list'], ['options', 'خيارات الأصناف', 'settings-2'], ['!cat-new', 'إضافة قسم', 'folder-plus'], ['!prod-new', 'إضافة صنف', 'plus']],
   staff: [['staff', 'صلاحيات الموظفين', 'user-cog'], ['audit', 'سجل العمليات', 'history']]};
-const ROUTE_PERM = {porders: 'purchases', loyalty: 'customers', ratings: 'owner-only'}; /* owner-only: no staff role has it, the owner passes every check */
+const ROUTE_PERM = {options: 'settings', porders: 'purchases', loyalty: 'customers', ratings: 'owner-only'}; /* owner-only: no staff role has it, the owner passes every check */
 const subOk = x => x[0][0] === '!' || can(ROUTE_PERM[x[0]] || x[0]);
 const openGrp = new Set(), closedGrp = new Set(); let drawer = false;
 const subLink = (r, [k, n, ic]) => k[0] === '!' ? `<a href="javascript:void 0" class="sub" data-act="${k.slice(1)}"><i data-lucide="${ic}"></i>${n}</a>` : `<a href="#${k}" class="sub ${r === k ? 'on' : ''}"><i data-lucide="${ic}"></i>${n}</a>`;
@@ -186,6 +186,7 @@ F.onSnapshot(F.doc(db, 'settings', 'brand'), d => { if (d.metadata.fromCache && 
 const LP_DEF = {on: true, rate: 10, redeemPts: 100, redeemVal: 1};
 let LP = {...LP_DEF};
 F.onSnapshot(F.doc(db, 'settings', 'loyalty'), d => { LP = {...LP_DEF, ...(d.data() || {})}; soon(); }, () => {});
+F.onSnapshot(F.doc(db, 'settings', 'opts'), d => { if (d.metadata.fromCache && !d.exists()) return; OPTD = d.data() || {}; try { localStorage.setItem('lc.opts', JSON.stringify(OPTD)); } catch (e) {} syncOpt(); soon(); }, () => {});
 F.onSnapshot(F.doc(db, 'settings', 'main'), d => { S.settings = {...DEF_SETTINGS, ...(d.data() || {})}; TZ = S.settings.tz || 'Asia/Muscat'; applyTheme(); saveMenu(); soon(); }, () => {});
 F.onSnapshot(F.collection(db, 'cats'), snap => { S.cats = snap.docs.map(d => ({...d.data(), id: d.id})).sort((a, b) => (a.ord ?? 0) - (b.ord ?? 0)); saveMenu(); soon(); }, () => {});
 F.onSnapshot(F.collection(db, 'products'), snap => { if (snap.metadata.fromCache && !snap.docs.length) return; liveMenu = liveMenu || !snap.metadata.fromCache; S.products = snap.docs.map(d => ({...d.data(), id: d.id})).sort((a, b) => (a.ord ?? 0) - (b.ord ?? 0)); ready.menu = true; saveMenu(); soon(); }, () => { ready.menu = true; soon(); });
@@ -372,8 +373,10 @@ const CAT_ICON = {hot: 'flame', cold: 'snowflake', spec: 'bean', sweet: 'cake-sl
 const lookOf = p => LOOKS[p.name] || CAT_LOOK[p.cat] || CAT_LOOK.hot;
 const TINT = {top: '#efe3d0', glass: '#e4eadb', v60: '#eee0d2', dallah: '#f1e6c9', cookie: '#f3e5cf', cake: '#f5e8d6'};
 const tintOf = p => TINT[lookOf(p)[0]];
+/* Photos in menu/ came with the original café's sample menu; this copy doesn't ship them, so treat them as no photo. */
+const imgOf = p => p.img && !(p.img.startsWith('menu/') && !CAFE.sampleMenu) ? p.img : '';
 function artSVG(p, big) {
-  if (p.img) return `<img src="${esc(p.img)}" alt="" loading="lazy">`;
+  if (imgOf(p)) return `<img src="${esc(imgOf(p))}" alt="" loading="lazy">`;
   const [k, c, top] = lookOf(p); const id = 'g' + (p.id || 'x') + (big ? 'b' : '');
   const foam = '#f8efe2';
   if (k === 'top') return `<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="63" cy="66" r="50" fill="#3b2a1a" opacity=".10"/><circle cx="60" cy="60" r="50" fill="#fff"/><circle cx="60" cy="60" r="50" fill="none" stroke="#e8decd" stroke-width="1.5"/><rect x="88" y="52" width="26" height="16" rx="8" fill="#fbf8f3" stroke="#e2d6c3" stroke-width="1.5"/><circle cx="60" cy="60" r="38" fill="#fbf8f3" stroke="#e2d6c3" stroke-width="1.5"/><circle cx="60" cy="60" r="32" fill="${c}"/><circle cx="60" cy="60" r="32" fill="none" stroke="#4a2c16" stroke-opacity=".18" stroke-width="3"/>
@@ -388,15 +391,27 @@ function artSVG(p, big) {
 const artFor = p => artSVG(p);
 
 /* ---------- drink options ---------- */
-const OPT = {
+/* Defaults; the owner changes them in «خيارات الأصناف» (settings/opts). Options are hidden, never deleted, so old orders keep their meaning. */
+const OPT_DEF = {
   size: {n: 'الحجم', v: [['صغير', -0.2], ['وسط', 0], ['كبير', 0.4]], def: 1},
   milk: {n: 'نوع الحليب', v: [['حليب كامل', 0], ['قليل الدسم', 0], ['شوفان', 0.3], ['لوز', 0.3], ['خالي اللاكتوز', 0.2]], def: 0},
   sugar: {n: 'السكر', v: [['بدون', 0], ['قليل', 0], ['عادي', 0], ['زيادة', 0]], def: 2},
   extra: {n: 'إضافات', multi: true, v: [['شوت إضافي', 0.4], ['سيرب فانيلا', 0.2], ['سيرب كراميل', 0.2], ['كريمة', 0.2]]}};
-const optsFor = p => ({hot: ['size', 'milk', 'sugar', 'extra'], cold: ['size', 'milk', 'sugar', 'extra'], spec: ['sugar'], sweet: []})[p.cat] ?? ['size', 'sugar'];
+const OPT_CATS0 = {hot: ['size', 'milk', 'sugar', 'extra'], cold: ['size', 'milk', 'sugar', 'extra'], spec: ['sugar'], sweet: []};
+let OPTD = {}; try { OPTD = JSON.parse(localStorage.getItem('lc.opts') || '{}') || {}; } catch (e) {}
+let OPT = {}, OPT_ORD = [];
+function syncOpt() {
+  OPT = {}; Object.entries(OPT_DEF).forEach(([k, o], i) => OPT[k] = {n: o.n, multi: !!o.multi, def: o.def || 0, off: false, ord: i, v: o.v.map(([n, d]) => [n, d, false])});
+  Object.entries(OPTD.groups || {}).forEach(([k, o]) => { if (!o || typeof o !== 'object') return; const b = OPT[k] || {}; OPT[k] = {n: o.n ?? b.n ?? '', multi: !!(o.multi ?? b.multi), def: +o.def || 0, off: !!o.off, ord: o.ord ?? 99, v: Array.isArray(o.v) ? o.v.map(x => [String(x.n ?? ''), +x.d || 0, !!x.off]) : b.v || []}; });
+  OPT_ORD = Object.keys(OPT).sort((a, b) => OPT[a].ord - OPT[b].ord);
+  Object.values(OPT).forEach(o => { if (!o.multi && (!o.v[o.def] || o.v[o.def][2])) o.def = Math.max(0, o.v.findIndex(x => !x[2])); });
+}
+syncOpt();
+const catOpts = c => Array.isArray(c?.opts) ? c.opts : OPT_CATS0[c?.id] ?? ['size', 'sugar'];
+const optsFor = p => { const l = Array.isArray(p.opts) ? p.opts : catOpts(S.cats.find(c => c.id === p.cat) || {id: p.cat}); return OPT_ORD.filter(k => l.includes(k) && !OPT[k].off && OPT[k].v.some(x => !x[2])); };
 const defSel = p => { const s = {}; optsFor(p).forEach(k => s[k] = OPT[k].multi ? [] : OPT[k].def); return s; };
-function priceWith(p, s) { let x = p.price; Object.entries(s).forEach(([k, v]) => { if (OPT[k].multi) v.forEach(i => x += OPT[k].v[i][1]); else x += OPT[k].v[v][1]; }); return Math.max(0, x); }
-function optLabel(s) { const out = []; Object.entries(s).forEach(([k, v]) => { const o = OPT[k]; if (o.multi) v.forEach(i => out.push(o.v[i][0])); else if (v !== o.def) out.push(k === 'sugar' ? 'سكر ' + o.v[v][0] : o.v[v][0]); }); return out.join(' · '); }
+function priceWith(p, s) { let x = p.price; Object.entries(s).forEach(([k, v]) => { const o = OPT[k]; if (!o) return; [].concat(v).forEach(j => x += +o.v[j]?.[1] || 0); }); return Math.max(0, x); }
+function optLabel(s) { const out = []; Object.entries(s).forEach(([k, v]) => { const o = OPT[k]; if (!o) return; if (Array.isArray(v)) v.forEach(j => o.v[j] && out.push(o.v[j][0])); else if (v !== o.def && o.v[v]) out.push(k === 'sugar' ? o.n + ' ' + o.v[v][0] : o.v[v][0]); }); return out.join(' · '); }
 
 /* ---------- audio ---------- */
 let actx = null; const soundOn = true; /* always on (Mahmood); the browser only lets it play after the first tap on the page */
@@ -479,7 +494,7 @@ function install() {
 }
 
 /* ---------- routing ---------- */
-const staffRoutes = ['ratings', 'dashboard', 'orders', 'pos', 'sales', 'purchases', 'porders', 'finance', 'reports', 'customers', 'loyalty', 'products', 'coupons', 'gifts', 'staff', 'audit', 'settings', 'more'];
+const staffRoutes = ['options', 'ratings', 'dashboard', 'orders', 'pos', 'sales', 'purchases', 'porders', 'finance', 'reports', 'customers', 'loyalty', 'products', 'coupons', 'gifts', 'staff', 'audit', 'settings', 'more'];
 function route() { return decodeURIComponent(location.hash.slice(1)); }
 /* Staff alerts (sound + toast) only on staff screens: a staff browser that opens the customer menu or a track page stays quiet. */
 const onCustPage = () => /^(menu|track-|gift-|coupon-)/.test(route());
@@ -489,7 +504,7 @@ function go(h) { if (location.hash.slice(1) === h) render(); else location.hash 
 addEventListener('hashchange', () => { drawer = false; closeSheet(); render(); scrollTo(0, 0); });
 
 function render() {
-  const r = route();
+  const r = route(); if (r !== 'options') oEd = null;
   const mf = document.querySelector('link[rel=manifest]'); if (mf) { const want = (r === '' || staffRoutes.includes(r)) ? 'manifest.webmanifest' : r.startsWith('track-') ? 'manifest-track.webmanifest' : 'manifest-menu.webmanifest'; if (!mf.href.endsWith(want)) mf.setAttribute('href', want); }
   /* On an order page the address carries ?t=<order>, so "Add to Home Screen" (iPhone) saves that order's page. */
   try { const want = r.startsWith('track-') ? '?t=' + encodeURIComponent(r.slice(6)) : ''; if (location.search !== want && (want || /[?&]t=/.test(location.search))) history.replaceState(history.state, '', location.pathname + want + location.hash); } catch (e) {}
@@ -680,7 +695,7 @@ function itemSheet(pid) {
   const groups = optsFor(p);
   const body = () => `<div class="ihead" style="--t:${tintOf(p)}"><button class="btn icon ghost" data-close aria-label="إغلاق"><i data-lucide="x"></i></button><div class="iart">${artSVG(p, true)}</div></div>
   <div class="ibody"><h2>${esc(p.name)}</h2><p class="mute" style="margin:4px 0 0">${esc(p.desc)}</p>
-  ${groups.map(k => `<div class="og"><div class="og-h"><b>${OPT[k].n}</b>${OPT[k].multi ? '<span class="mute small">اختياري</span>' : ''}</div><div class="opts">${OPT[k].v.map(([n, d], i) => { const on = OPT[k].multi ? sel[k].includes(i) : sel[k] === i; return `<button type="button" class="opt ${on ? 'on' : ''}" data-og="${k}" data-oi="${i}">${n}${d ? `<small>${d > 0 ? '+' : ''}${omr(d)}</small>` : ''}</button>`; }).join('')}</div></div>`).join('')}
+  ${groups.map(k => `<div class="og"><div class="og-h"><b>${esc(OPT[k].n)}</b>${OPT[k].multi ? '<span class="mute small">اختياري</span>' : ''}</div><div class="opts">${OPT[k].v.map(([n, d, off], i) => { if (off) return ''; const on = OPT[k].multi ? sel[k].includes(i) : sel[k] === i; return `<button type="button" class="opt ${on ? 'on' : ''}" data-og="${k}" data-oi="${i}">${esc(n)}${d ? `<small>${d > 0 ? '+' : ''}${omr(d)}</small>` : ''}</button>`; }).join('')}</div></div>`).join('')}
   </div><div class="ifoot"><span class="qty"><button class="btn" data-q="1" aria-label="زيادة"><i data-lucide="plus"></i></button><b>${qty}</b><button class="btn" data-q="-1" aria-label="نقص"><i data-lucide="minus"></i></button></span>
   <button class="btn pri sp" data-act-add style="min-height:54px;font-size:16px">أضف للسلة<span class="dot-sep"></span>${money(priceWith(p, sel) * qty)}</button></div>`;
   sheet(`<div class="isheet">${body()}</div>`, el => {
@@ -936,7 +951,7 @@ async function editOrder(id) {
 }
 
 /* ---------- gifts (customer) ---------- */
-const giftPickHTML = (pick = {}) => `<div class="gpick" id="gpick">${S.products.filter(p => p.active || pick[p.id]).map(p => `<div class="gp-row ${pick[p.id] ? 'on' : ''}" data-pid="${p.id}"><span class="gp-art">${p.img ? `<img src="${esc(p.img)}" alt="">` : artFor(p)}</span><span class="sp"><b>${esc(p.name)}</b><span class="mute small num">${omr(priceWith(p, defSel(p)))} ${cur()}</span></span><span class="qty"><button type="button" class="btn sm icon" data-gq="-1" aria-label="أنقص"><i data-lucide="minus"></i></button><b class="num">${pick[p.id] || 0}</b><button type="button" class="btn sm icon" data-gq="1" aria-label="أضف"><i data-lucide="plus"></i></button></span></div>`).join('') || '<div class="empty">المنيو فارغ</div>'}</div>`;
+const giftPickHTML = (pick = {}) => `<div class="gpick" id="gpick">${S.products.filter(p => p.active || pick[p.id]).map(p => `<div class="gp-row ${pick[p.id] ? 'on' : ''}" data-pid="${p.id}"><span class="gp-art">${artFor(p)}</span><span class="sp"><b>${esc(p.name)}</b><span class="mute small num">${omr(priceWith(p, defSel(p)))} ${cur()}</span></span><span class="qty"><button type="button" class="btn sm icon" data-gq="-1" aria-label="أنقص"><i data-lucide="minus"></i></button><b class="num">${pick[p.id] || 0}</b><button type="button" class="btn sm icon" data-gq="1" aria-label="أضف"><i data-lucide="plus"></i></button></span></div>`).join('') || '<div class="empty">المنيو فارغ</div>'}</div>`;
 const pickItems = pick => Object.entries(pick).filter(([, q]) => q > 0).map(([pid, qty]) => { const p = S.products.find(x => x.id === pid); return p && {pid, name: p.name, qty, price: +priceWith(p, defSel(p)).toFixed(3)}; }).filter(Boolean);
 const pickSum = items => +items.reduce((a, i) => a + i.qty * i.price, 0).toFixed(3);
 function bindPick(el, pick, onChange) {
@@ -1192,7 +1207,7 @@ function renderStaff(r) {
   const nav = PERMS.filter(p => can(p[0]) && p[0] !== 'pos' && !(p[0] === 'coupons' && can('customers')));
   const badge = activeCount();
   const tabs = ['dashboard', 'orders', 'sales', 'customers'].filter(can).slice(0, 4);
-  const body = {dashboard: vDashboard, orders: vOrders, sales: vSales, purchases: vPurchases, porders: vPOrders, finance: vFinance, reports: vReports, loyalty: vLoyalty, customers: vCustomers, products: vProducts, coupons: vCoupons, gifts: vGifts, staff: vStaff, audit: vAudit, ratings: vRatings, settings: vSettings, more: vMore}[r]();
+  const body = {dashboard: vDashboard, orders: vOrders, sales: vSales, purchases: vPurchases, porders: vPOrders, finance: vFinance, reports: vReports, loyalty: vLoyalty, customers: vCustomers, products: vProducts, options: vOptions, coupons: vCoupons, gifts: vGifts, staff: vStaff, audit: vAudit, ratings: vRatings, settings: vSettings, more: vMore}[r]();
   APP.html = `<div class="shell"><aside class="side"><img src="${LOGO()}" alt=""><nav class="nav">${nav.map(([k, n, ic]) => SUB[k] ? `<div class="grp ${openGrp.has(k) || SUB[k].some(x => x[0] === r) && !closedGrp.has(k) ? 'open' : ''}"><a href="javascript:void 0" class="gh" data-act="grp" data-g="${k}"><i data-lucide="${ic}"></i>${n}<i data-lucide="chevron-down" class="chev"></i></a>${SUB[k].filter(subOk).map(x => subLink(r, x)).join('')}</div>` : `<a href="#${k}" class="${r === k ? 'on' : ''}"><i data-lucide="${ic}"></i>${n}${k === 'orders' && badge ? `<span class="badge">${badge}</span>` : ''}${k === 'gifts' && pendingGifts().length ? `<span class="badge">${pendingGifts().length}</span>` : ''}</a>`).join('')}
    <a href="#menu" target="_self"><i data-lucide="qr-code"></i>منيو الزبائن</a><a href="javascript:void 0" data-act="install"><i data-lucide="download"></i>تثبيت التطبيق</a><a href="javascript:void 0" data-act="lang" data-notr><i data-lucide="languages"></i>${LANG === 'en' ? 'عربي' : 'English'}</a></nav>
    <div class="me"><span class="avatar">${esc(me.name[0])}</span><div class="sp"><b>${esc(me.name)}</b><div class="small" style="opacity:.7">${ROLES[me.role] || ''}</div></div><button class="btn sm icon" data-act="logout" aria-label="خروج"><i data-lucide="log-out"></i></button></div></aside>
@@ -1736,8 +1751,8 @@ function custDel(k) {
 
 /* ---------- products ---------- */
 function vProducts() {
-  return PH('الأصناف والأقسام', can('cost') ? 'الأسعار شاملة الضريبة · التكلفة تُستخدم لحساب الربح' : 'الأسعار شاملة الضريبة', `<div class="row">${isOwner() && CAFE.sampleMenu ? `<button class="btn" data-act="menu-replace"><i data-lucide="images"></i> المنيو الجديد بالصور</button>` : ''}<button class="btn" data-act="cat-new"><i data-lucide="folder-plus"></i> إضافة قسم</button><button class="btn pri" data-act="prod-new"><i data-lucide="plus"></i> صنف</button></div>`) +
-  S.cats.map(c => `<div class="card" style="margin-bottom:14px"><div class="pad row"><h3 class="sp">${esc(c.name)}</h3></div><div class="scroll"><table class="tbl stack"><thead><tr><th>الصنف</th><th class="n">السعر</th>${can('cost') ? '<th class="n">التكلفة</th><th class="n">الهامش</th>' : ''}<th>متاح</th><th></th></tr></thead><tbody>${S.products.filter(p => p.cat === c.id).map(p => `<tr><td><div class="prow"><span class="pthumb ${p.img ? '' : 'none'}" style="--t:${tintOf(p)}">${p.img ? `<img src="${esc(p.img)}" alt="" loading="lazy">` : '<i data-lucide="image-off"></i>'}</span><span class="sp"><b>${esc(p.name)}</b>${p.img ? '' : ' <span class="pill m">بدون صورة</span>'}<div class="mute small">${esc(p.desc)}</div></span></div></td><td class="n">${money(p.price)}</td>${can('cost') ? `<td class="n">${omr(p.cost)}</td><td class="n">${p.price ? Math.round((1 - p.cost / (p.price / (1 + S.settings.vat / 100))) * 100) : 0}%</td>` : ''}<td><label class="chk"><input type="checkbox" data-avail="${p.id}" ${p.active ? 'checked' : ''}> ${p.active ? 'متاح' : 'مخفي'}</label></td><td class="n"><button class="btn sm icon ghost" data-prod="${p.id}" aria-label="تعديل"><i data-lucide="pencil"></i></button></td></tr>`).join('') || '<tr><td class="mute">لا أصناف</td></tr>'}</tbody></table></div></div>`).join('');
+  return PH('الأصناف والأقسام', can('cost') ? 'الأسعار شاملة الضريبة · التكلفة تُستخدم لحساب الربح' : 'الأسعار شاملة الضريبة', `<div class="row">${can('settings') ? '<a class="btn" href="#options"><i data-lucide="settings-2"></i> خيارات الأصناف</a>' : ''}${isOwner() && CAFE.sampleMenu ? `<button class="btn" data-act="menu-replace"><i data-lucide="images"></i> المنيو الجديد بالصور</button>` : ''}<button class="btn" data-act="cat-new"><i data-lucide="folder-plus"></i> إضافة قسم</button><button class="btn pri" data-act="prod-new"><i data-lucide="plus"></i> صنف</button></div>`) +
+  S.cats.map(c => `<div class="card" style="margin-bottom:14px"><div class="pad row"><h3 class="sp">${esc(c.name)}</h3></div><div class="scroll"><table class="tbl stack"><thead><tr><th>الصنف</th><th class="n">السعر</th>${can('cost') ? '<th class="n">التكلفة</th><th class="n">الهامش</th>' : ''}<th>متاح</th><th></th></tr></thead><tbody>${S.products.filter(p => p.cat === c.id).map(p => `<tr><td><div class="prow"><span class="pthumb ${imgOf(p) ? '' : 'none'}" style="--t:${tintOf(p)}">${imgOf(p) ? `<img src="${esc(imgOf(p))}" alt="" loading="lazy">` : '<i data-lucide="image-off"></i>'}</span><span class="sp"><b>${esc(p.name)}</b>${imgOf(p) ? '' : ' <span class="pill m">بدون صورة</span>'}<div class="mute small">${esc(p.desc)}</div></span></div></td><td class="n">${money(p.price)}</td>${can('cost') ? `<td class="n">${omr(p.cost)}</td><td class="n">${p.price ? Math.round((1 - p.cost / (p.price / (1 + S.settings.vat / 100))) * 100) : 0}%</td>` : ''}<td><label class="chk"><input type="checkbox" data-avail="${p.id}" ${p.active ? 'checked' : ''}> ${p.active ? 'متاح' : 'مخفي'}</label></td><td class="n"><button class="btn sm icon ghost" data-prod="${p.id}" aria-label="تعديل"><i data-lucide="pencil"></i></button></td></tr>`).join('') || '<tr><td class="mute">لا أصناف</td></tr>'}</tbody></table></div></div>`).join('');
 }
 /* Square photo cropper: drag to move, slider or pinch to zoom. Saves a 420×420 photo. */
 function cropImage(src, done) {
@@ -1771,18 +1786,50 @@ function prodForm(id) {
   const p = S.products.find(x => x.id === id) || {name: '', cat: S.cats[0]?.id, price: '', cost: '', desc: '', active: true};
   sheet(`${sh(id ? 'تعديل صنف' : 'صنف جديد')}<form id="prf" class="sec" novalidate><label class="f">الاسم<input class="in" name="name" value="${esc(p.name)}" required></label><label class="f">الوصف<input class="in" name="desc" value="${esc(p.desc)}"></label>
   <div class="grid2"><label class="f">الاسم بالإنجليزي<input class="in" name="nameEn" dir="ltr" value="${esc(p.nameEn || '')}" placeholder="Latte"></label><label class="f">الوصف بالإنجليزي<input class="in" name="descEn" dir="ltr" value="${esc(p.descEn || '')}"></label></div>
-  <div class="row" style="flex-wrap:nowrap;align-items:center"><div class="item" style="padding:0;display:block;--t:${tintOf(p)}"><div class="art" id="phPrev" style="width:84px;height:84px">${artSVG(p)}</div></div><label class="f sp">صورة الصنف (اختياري)<input class="in" type="file" accept="image/*" id="phIn"></label>${p.img ? '<button type="button" class="btn sm" id="phDel">إزالة الصورة</button>' : ''}<button type="button" class="btn sm" id="phCrop" ${p.img ? '' : 'hidden'}><i data-lucide="crop"></i> قص</button></div>
+  <div class="row" style="flex-wrap:nowrap;align-items:center"><div class="item" style="padding:0;display:block;--t:${tintOf(p)}"><div class="art" id="phPrev" style="width:84px;height:84px">${artSVG(p)}</div></div><label class="f sp">صورة الصنف (اختياري)<input class="in" type="file" accept="image/*" id="phIn"></label>${imgOf(p) ? '<button type="button" class="btn sm" id="phDel">إزالة الصورة</button>' : ''}<button type="button" class="btn sm" id="phCrop" ${imgOf(p) ? '' : 'hidden'}><i data-lucide="crop"></i> قص</button></div>
   <div class="${can('cost') ? 'grid3' : 'grid2'}"><label class="f">القسم<select class="in" name="cat">${S.cats.map(c => `<option value="${esc(c.id)}" ${c.id === p.cat ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label><label class="f">السعر<input class="in" name="price" inputmode="decimal" dir="ltr" value="${esc(p.price)}"></label>${can('cost') ? `<label class="f">التكلفة<input class="in" name="cost" inputmode="decimal" dir="ltr" value="${esc(p.cost)}"></label>` : ''}</div>
+  <div class="f"><span>خيارات الصنف <span class="mute small">(الحجم، الحليب، السكر...)</span></span><label class="chk"><input type="checkbox" name="ownOpts" ${Array.isArray(p.opts) ? 'checked' : ''}> خيارات خاصة لهذا الصنف بدل خيارات القسم</label><div class="row" id="poBox" style="flex-wrap:wrap;gap:6px 16px" ${Array.isArray(p.opts) ? '' : 'hidden'}>${OPT_ORD.filter(k => !OPT[k].off).map(k => `<label class="chk"><input type="checkbox" name="po_${k}" ${(Array.isArray(p.opts) ? p.opts : catOpts(S.cats.find(c => c.id === p.cat) || {id: p.cat})).includes(k) ? 'checked' : ''}> ${esc(OPT[k].n)}</label>`).join('')}</div></div>
   <div class="row"><button class="btn pri sp">حفظ</button>${id ? `<button type="button" class="btn" data-del-prod="${id}"><i data-lucide="trash-2"></i></button>` : ''}</div></form>`, el => {
-    let img = p.img || '';
+    let img = imgOf(p);
     const setImg = v => { img = v; $('#phPrev', el).innerHTML = `<img src="${img}" alt="">`; const rc = $('#phCrop', el); if (rc) rc.hidden = false; };
     $('#phIn', el).onchange = ev => { const f = ev.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => cropImage(r.result, setImg); r.readAsDataURL(f); ev.target.value = ''; };
     $('#phCrop', el).onclick = () => img && cropImage(img, setImg);
     const pd = $('#phDel', el); if (pd) pd.onclick = () => { img = ''; $('#phPrev', el).innerHTML = artSVG({...p, img: ''}); pd.remove(); };
+    $('[name=ownOpts]', el).onchange = e => { $('#poBox', el).hidden = !e.target.checked; };
     $('#prf', el).onsubmit = e => { e.preventDefault(); const d = Object.fromEntries(new FormData(e.target)); if (!d.name.trim() || !(+d.price > 0)) return toast('الاسم والسعر مطلوبة');
-      const rec = {name: d.name.trim(), desc: d.desc.trim(), nameEn: (d.nameEn || '').trim(), descEn: (d.descEn || '').trim(), cat: d.cat, price: +d.price, cost: can('cost') ? +d.cost || 0 : +p.cost || 0, img, active: p.active ?? true, ord: p.ord ?? S.products.length}; if (img.length > 900000) return toast('الصورة كبيرة جداً'); put('products', p.id || uid(10), rec); closeSheet(); };
+      const rec = {name: d.name.trim(), desc: d.desc.trim(), nameEn: (d.nameEn || '').trim(), descEn: (d.descEn || '').trim(), cat: d.cat, price: +d.price, cost: can('cost') ? +d.cost || 0 : +p.cost || 0, img, active: p.active ?? true, ord: p.ord ?? S.products.length, opts: d.ownOpts ? OPT_ORD.filter(k => d['po_' + k]) : null}; if (img.length > 900000) return toast('الصورة كبيرة جداً'); put('products', p.id || uid(10), rec); closeSheet(); };
     const del = $('[data-del-prod]', el); if (del) del.onclick = () => { remove('products', id); closeSheet(); };
   });
+}
+
+/* ---------- item options (size, milk, sugar, add-ons) ---------- */
+let oEd = null; /* draft of the «خيارات الأصناف» page until it is saved */
+const oDraft = () => ({ord: [...OPT_ORD], g: Object.fromEntries(OPT_ORD.map(k => [k, {n: OPT[k].n, multi: OPT[k].multi, def: OPT[k].def, off: !!OPT[k].off, v: OPT[k].v.map(([n, d, off]) => ({n, d, off}))}])), cats: Object.fromEntries(S.cats.map(c => [c.id, [...catOpts(c)]]))});
+function vOptions() {
+  const E = oEd ||= oDraft();
+  return PH('خيارات الأصناف', 'اللي يختاره الزبون لما يفتح الصنف. السعر يُضاف على سعر الصنف (اكتب 0 لو بدون زيادة)', `<div class="row"><button class="btn" data-act="og-new"><i data-lucide="plus"></i> مجموعة جديدة</button><button class="btn pri" data-act="og-save"><i data-lucide="check"></i> حفظ الخيارات</button></div>`) +
+  E.ord.map(k => { const g = E.g[k]; return `<div class="card pad og-card ${g.off ? 'off' : ''}" data-g="${k}">
+  <div class="grid3" style="align-items:end"><label class="f">اسم المجموعة<input class="in" data-f="n" value="${esc(g.n)}" placeholder="مثال: الحجم"></label><label class="chk"><input type="checkbox" data-f="multi" ${g.multi ? 'checked' : ''}> الزبون يقدر يختار أكثر من خيار</label><label class="chk"><input type="checkbox" data-f="off" ${g.off ? 'checked' : ''}> إخفاء المجموعة كلها</label></div>
+  <div class="scroll"><table class="tbl"><thead><tr><th>الخيار</th><th class="n">زيادة السعر</th>${g.multi ? '' : '<th>الافتراضي</th>'}<th>يظهر للزبون</th></tr></thead><tbody>${g.v.map((v, i) => `<tr class="${v.off ? 'ov-off' : ''}"><td><input class="in" data-v="${i}" data-f="n" value="${esc(v.n)}" placeholder="اسم الخيار"></td><td class="n"><input class="in" style="width:100px" data-v="${i}" data-f="d" inputmode="decimal" dir="ltr" value="${esc(v.d)}"></td>${g.multi ? '' : `<td><input type="radio" name="def-${k}" data-v="${i}" data-f="def" ${g.def === i ? 'checked' : ''} ${v.off ? 'disabled' : ''} aria-label="الافتراضي"></td>`}<td><label class="chk"><input type="checkbox" data-v="${i}" data-f="on" ${v.off ? '' : 'checked'}> ${v.off ? 'مخفي' : 'ظاهر'}</label></td></tr>`).join('')}</tbody></table></div>
+  <button type="button" class="btn sm" data-act="ov-new" data-g="${k}"><i data-lucide="plus"></i> إضافة خيار</button>
+  <div class="og-cats"><b class="small">تظهر في الأقسام:</b>${S.cats.map(c => `<label class="chk"><input type="checkbox" data-c="${esc(c.id)}" ${E.cats[c.id]?.includes(k) ? 'checked' : ''}> ${esc(c.name)}</label>`).join('') || '<span class="mute small">أضف قسم أولاً</span>'}</div></div>`; }).join('') +
+  `<p class="mute small">تقدر كمان تختار خيارات خاصة لصنف معيّن من شاشة تعديل الصنف. الخيار المخفي ما ينحذف، يبقى في الطلبات القديمة.</p>`;
+}
+const oRe = () => { const y = scrollY; render(); scrollTo(0, y); };
+document.addEventListener('change', e => {
+  const t = e.target, card = t.closest?.('.og-card'); if (!card || !oEd) return;
+  const k = card.dataset.g, g = oEd.g[k], f = t.dataset.f, i = t.dataset.v;
+  if (t.dataset.c) { const l = oEd.cats[t.dataset.c] || []; oEd.cats[t.dataset.c] = t.checked ? [...new Set([...l, k])] : l.filter(x => x !== k); return; }
+  if (i !== undefined) { const v = g.v[+i]; if (f === 'n') v.n = t.value.trim(); else if (f === 'd') v.d = Math.round((parseFloat(String(t.value).replace(',', '.')) || 0) * 1000) / 1000; else if (f === 'def') g.def = +i; else if (f === 'on') { v.off = !t.checked; oRe(); } return; }
+  if (f === 'n') g.n = t.value.trim(); else if (f === 'multi') { g.multi = t.checked; oRe(); } else if (f === 'off') { g.off = t.checked; oRe(); }
+});
+async function optSave() {
+  const E = oEd; if (!E) return;
+  for (const k of E.ord) { const g = E.g[k]; if (!g.n) return toast('اكتب اسم كل مجموعة'); g.v = g.v.filter((v, i) => v.n || i < (OPT[k]?.v.length || 0)); if (g.v.some(v => !v.n)) return toast(`اكتب اسم كل خيار في «${g.n}»`); if (!g.v.length) return toast(`أضف خيار واحد على الأقل في «${g.n}»`); }
+  const groups = Object.fromEntries(E.ord.map((k, i) => { const g = E.g[k]; return [k, {n: g.n, multi: !!g.multi, def: +g.def || 0, off: !!g.off, ord: i, v: g.v.map(v => ({n: v.n, d: +v.d || 0, off: !!v.off}))}]; }));
+  try { const b = F.writeBatch(db); b.set(F.doc(db, 'settings', 'opts'), {groups});
+    S.cats.forEach(c => { const l = (E.cats[c.id] || []).filter(k => groups[k]); if (l.join() !== catOpts(c).join()) b.set(F.doc(db, 'cats', c.id), {opts: l}, {merge: true}); });
+    await b.commit(); audit('تعديل', 'خيارات الأصناف', ''); OPTD = {groups}; syncOpt(); oEd = null; toast('تم حفظ الخيارات'); oRe(); } catch (e) { fail(e); }
 }
 
 /* ---------- coupons ---------- */
@@ -2068,7 +2115,7 @@ document.addEventListener('click', e => {
   if (d.giftShare) return giftShare(S.gifts.find(g => g.code === d.giftShare));
   if (d.avail) { put('products', d.avail, {active: t.checked}); return; }
   e.preventDefault();
-  ({checkout, install, 'qr-pdf': () => qrPDF(baseURL() + '#menu', 'menu-qr.pdf').catch(() => toast('تعذّر إنشاء الملف')), mview: () => { mView = d.v === 'grid' ? 'grid' : 'list'; try { localStorage.setItem('lc.mview', mView); } catch (e) {} renderMenuKeep(); }, 'staff-home': () => { otAsked = false; go(firstPage()); }, home: () => { otAsked = false; render(); scrollTo(0, 0); }, 'br-rm': d => { brEdit[d.k] = ''; render(); toast('اضغط حفظ صفحة الترحيب'); }, 'gift-buy': giftBuy, 'apply-code': applyCode, logout, sound: () => enableSound(), 'close-day': () => { salesDay = today(); closeDay(); }, csv: exportCSV, 'inv-more': () => { inv.page++; render(); }, 'rep-csv': repCSV, 'rep-print': () => print(),
+  ({checkout, install, 'qr-pdf': () => qrPDF(baseURL() + '#menu', 'menu-qr.pdf').catch(() => toast('تعذّر إنشاء الملف')), 'og-new': () => { const k = 'g' + uid(6); oEd.ord.push(k); oEd.g[k] = {n: '', multi: false, def: 0, off: false, v: [{n: '', d: 0, off: false}]}; oRe(); }, 'ov-new': () => { oEd.g[d.g].v.push({n: '', d: 0, off: false}); oRe(); }, 'og-save': () => optSave(), mview: () => { mView = d.v === 'grid' ? 'grid' : 'list'; try { localStorage.setItem('lc.mview', mView); } catch (e) {} renderMenuKeep(); }, 'staff-home': () => { otAsked = false; go(firstPage()); }, home: () => { otAsked = false; render(); scrollTo(0, 0); }, 'br-rm': d => { brEdit[d.k] = ''; render(); toast('اضغط حفظ صفحة الترحيب'); }, 'gift-buy': giftBuy, 'apply-code': applyCode, logout, sound: () => enableSound(), 'close-day': () => { salesDay = today(); closeDay(); }, csv: exportCSV, 'inv-more': () => { inv.page++; render(); }, 'rep-csv': repCSV, 'rep-print': () => print(),
     'pur-new': () => purForm(), 'cust-new': () => custForm(), 'cust-edit': () => custForm(d.id), 'cust-del': () => custDel(d.id), 'prod-new': () => onProducts(() => prodForm()), 'cpn-new': () => cpnForm(), 'gift-staff': giftStaff, 'emp-new': () => empForm(), 
     'cat-new': () => onProducts(() => sheet(`${sh('قسم جديد')}<form id="ctf" class="sec"><label class="f">اسم القسم<input class="in" name="n" required></label><label class="f">الاسم بالإنجليزي<input class="in" name="en" dir="ltr"></label><button class="btn pri block">إضافة</button></form>`, el => { $('#ctf', el).onsubmit = ev => { ev.preventDefault(); const fd = new FormData(ev.target); const n = fd.get('n').trim(); if (!n) return; put('cats', uid(8), {name: n, nameEn: (fd.get('en') || '').trim(), ord: S.cats.length}); closeSheet(); }; })),
     'seed-menu': () => seedMenu().then(() => toast('تمت إضافة المنيو')).catch(fail),
