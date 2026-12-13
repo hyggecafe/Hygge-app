@@ -12,6 +12,7 @@ const {onRequest} = require('firebase-functions/v2/https');
 const {initializeApp} = require('firebase-admin/app');
 const {getFirestore} = require('firebase-admin/firestore');
 const crypto = require('crypto');
+const DOMAINS = (() => { try { return require('./domains.json').map(d => String(d).toLowerCase()); } catch (e) { return []; } })(); /* this café's own domains, e.g. ["cafename.com", "www.cafename.com"] */
 
 initializeApp();
 const db = getFirestore();
@@ -39,6 +40,22 @@ async function config() {
   return {mid: String(c.mid).trim(), tid: String(c.tid).trim(), key: String(c.key).trim(), env: c.live ? 'live' : 'test'};
 }
 
+/* Item options (size, milk, extras...): the same defaults as the app, unless staff saved their own in settings/opts. */
+const OPT_DEF = {size: {p: [-0.2, 0, 0.4]}, milk: {p: [0, 0, 0.3, 0.3, 0.2]}, sugar: {p: [0, 0, 0, 0]}, extra: {multi: true, p: [0.4, 0.2, 0.2, 0.2]}};
+async function optPrices() {
+  const d = (await db.doc('settings/opts').get()).data();
+  if (d && !d.g && d.groups) { /* the older shape some cafés still have: {groups: {k: {multi, v: [{d}]}}} over the defaults */
+    const o = {...OPT_DEF}; for (const [k, g] of Object.entries(d.groups)) if (g && Array.isArray(g.v)) o[k] = {multi: !!(g.multi ?? o[k]?.multi), p: g.v.map(c => +c.d || 0)}; return o; }
+  if (!d || !d.g) return OPT_DEF;
+  const o = {}; for (const [k, g] of Object.entries(d.g)) o[k] = {multi: !!g.multi, p: (g.v || []).map(c => +c.p || 0)}; return o;
+}
+/* The lowest a line may cost: menu price plus the chosen options (a cheaper size lowers it). */
+function linePrice(p, sel, op) {
+  let x = +p.price || 0;
+  for (const [k, v] of Object.entries(sel || {})) { const t = op[k]; if (!t) continue; const pick = t.multi ? [...new Set((Array.isArray(v) ? v : [v]).map(Number))] : [Array.isArray(v) ? v[0] : v]; for (const i of pick) x += +t.p[+i] || 0; }
+  return Math.max(0, x);
+}
+
 /* What the customer must pay. A gift is re-priced from the menu so nobody can lower it from the phone. */
 async function amountOf(o) {
   if (o.giftFor) {
@@ -48,13 +65,13 @@ async function amountOf(o) {
     for (const i of g.items) { const p = (await db.doc('products/' + i.pid).get()).data(); if (!p) throw Object.assign(new Error('item missing'), {code: 400}); sum += (+p.price || 0) * (+i.qty || 0); }
     return +omr(sum);
   }
-  /* A normal order: every line must cost at least the menu price (extras only add), and the total must match the lines. */
+  /* A normal order: every line must cost at least the menu price with its chosen options, and the total must match the lines. */
   const items = Array.isArray(o.items) ? o.items : [];
   if (!items.length) throw Object.assign(new Error('empty order'), {code: 400});
-  let sub = 0;
+  let sub = 0; const op = await optPrices();
   for (const i of items) {
     const p = (await db.doc('products/' + i.pid).get()).data();
-    if (!p || +i.price + 0.0005 < (+p.price || 0) || !(+i.qty > 0)) throw Object.assign(new Error('price changed, please order again'), {code: 409});
+    if (!p || +i.price + 0.0005 < linePrice(p, i.sel, op) || !(+i.qty > 0)) throw Object.assign(new Error('price changed, please order again'), {code: 409});
     if (p.soldOut && p.soldOut === new Date(Date.now() + 4 * 3600e3).toISOString().slice(0, 10)) throw Object.assign(new Error('sold out: ' + (p.name || '')), {code: 409});
     sub += +i.price * +i.qty;
   }
@@ -74,7 +91,7 @@ async function amountOf(o) {
   return +omr(total);
 }
 
-const okBack = u => { try { const x = new URL(u); return (x.protocol === 'https:' && (x.hostname.endsWith('.github.io') || x.hostname.endsWith('.web.app') || x.hostname.endsWith('.firebaseapp.com'))) || (process.env.FUNCTIONS_EMULATOR === 'true' && /^(127\.0\.0\.1|localhost)$/.test(x.hostname)); } catch (e) { return false; } };
+const okBack = u => { try { const x = new URL(u); return (x.protocol === 'https:' && (x.hostname.endsWith('.github.io') || DOMAINS.includes(x.hostname) || x.hostname.endsWith('.web.app') || x.hostname.endsWith('.firebaseapp.com'))) || (process.env.FUNCTIONS_EMULATOR === 'true' && /^(127\.0\.0\.1|localhost)$/.test(x.hostname)); } catch (e) { return false; } };
 
 async function start(req, res) {
   const {id, back} = req.body || {};
@@ -188,7 +205,7 @@ exports.amwal = onRequest({region: REGION, cors: true, maxInstances: 5, timeoutS
   }
 });
 
-exports._test = {sign, utcStamp};
+exports._test = {sign, utcStamp, linePrice};
 
 /* ---------- Daily report by email ----------
    Every night at 00:00 Oman time it emails the day that just ended (orders, sales, payments, gifts, best sellers).
@@ -303,7 +320,7 @@ async function notifyOrder(id) {
   const payload = JSON.stringify({title: st.name || 'Cafe', body, url, tag: 'order-' + id});
   const keep = []; let sent = 0;
   for (const s of ps.subs) {
-    try { await wp.sendNotification(s, payload, {vapidDetails: {subject: 'mailto:noreply@localcafe.app', publicKey: v.pub, privateKey: v.priv}, TTL: 3600, urgency: 'high'}); sent++; keep.push(s); }
+    try { await wp.sendNotification(s, payload, {vapidDetails: {subject: 'mailto:noreply@example.com', publicKey: v.pub, privateKey: v.priv}, TTL: 3600, urgency: 'high'}); sent++; keep.push(s); }
     catch (e) { if (![404, 410].includes(e.statusCode)) { console.warn('push', e.statusCode, String(e.body || e.message).slice(0, 200)); keep.push(s); } }
   }
   if (['delivered', 'cancelled'].includes(o.status) || !keep.length) await db.doc('pushsubs/' + id).delete();
