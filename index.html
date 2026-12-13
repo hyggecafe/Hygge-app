@@ -30,8 +30,8 @@ try { var tv = JSON.parse(localStorage.getItem('lc.theme') || '{}'); for (var k 
 })();
 </script>
 <link rel="modulepreload" href="fb.js">
-<link rel="modulepreload" href="app.js?v=1797027654">
-<link rel="modulepreload" href="i18n-dict.js?v=1797027654">
+<link rel="modulepreload" href="app.js?v=1797128266">
+<link rel="modulepreload" href="i18n-dict.js?v=1797128266">
 <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -315,6 +315,19 @@ textarea.in{min-height:80px;resize:vertical}
 .req{color:#c0262d;font-weight:700;margin-inline-start:2px}.in.bad{border-color:#c0262d;box-shadow:0 0 0 3px #c0262d22}
 .payopts{display:grid;gap:8px}.payopt{display:flex;align-items:center;gap:10px;min-height:52px;padding:0 14px;border:1.5px solid var(--line);border-radius:14px;background:var(--paper);font:inherit;font-weight:600;color:var(--ink);text-align:start}
 .payopt .box{width:22px;height:22px;border:2px solid var(--line);border-radius:6px;display:grid;place-items:center;flex:none}.payopt .box svg{width:16px;height:16px;stroke-width:3}
+.vtog{flex:none;display:inline-flex;gap:2px;padding:3px;margin-inline-start:auto;border-radius:99px;border:1px solid var(--line);background:var(--paper);position:sticky;inset-inline-end:0}
+.vtog button{display:grid;place-items:center;width:40px;height:38px;border:0;border-radius:99px;background:none;color:var(--mute);cursor:pointer}
+.vtog button.on{background:var(--green);color:#fff}.vtog svg{width:18px;height:18px}
+.items.grid{grid-template-columns:repeat(auto-fill,minmax(min(46%,190px),1fr))}
+.items.grid .item{grid-template-columns:1fr;gap:10px;padding:10px;align-items:start}
+.items.grid .item .art{order:-1;width:100%;height:auto;aspect-ratio:1}
+.items.grid .item .art>svg{width:72%;height:72%}
+.items.grid .item .plus{bottom:8px;inset-inline-start:8px}
+.items.grid .item h3{font-size:16px}
+.items.grid .item p{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.prow{display:flex;align-items:center;gap:12px}
+.pthumb{flex:none;width:56px;height:56px;border-radius:12px;overflow:hidden;display:grid;place-items:center;background:light-dark(var(--t),color-mix(in srgb,var(--t) 10%,#1f1716))}
+.pthumb img{width:100%;height:100%;object-fit:cover}.pthumb.none{background:var(--line);color:var(--mute)}.pthumb.none svg{width:22px;height:22px}
 .item.out{opacity:.55}.item.out .art,.item.out .bart{filter:grayscale(1)}
 .sold{display:grid;gap:6px}.sold h4{margin:8px 0 2px;font-size:14px;color:var(--mute)}.soldb{display:flex;align-items:center;gap:10px;min-height:48px;padding:0 14px;border:1.5px solid var(--line);border-radius:12px;background:var(--paper);font:inherit;color:var(--ink);text-align:start}.soldb b{font-size:13px;color:#1d7a46}.soldb.on{border-color:#b3121f;background:#fdf0f0}.soldb.on b{color:#b3121f}
 .rate .stars{display:flex;justify-content:center;gap:6px;direction:ltr}.rate .stars button{font-size:34px;line-height:1;background:none;border:0;color:#d8d2c4;padding:2px;cursor:pointer}.rate .stars button.on{color:#e0a321}
@@ -432,7 +445,7 @@ textarea.in{min-height:80px;resize:vertical}
 <body>
 <div id="app"><div class="login"><img src="logo-green.png" alt="Hygge Coffee &amp; More" style="width:200px"></div></div>
 <div id="layer"></div>
-<script src="icons.js?v=1797027654"></script>
-<script type="module" src="app.js?v=1797027654"></script>
+<script src="icons.js?v=1797128266"></script>
+<script type="module" src="app.js?v=1797128266"></script>
 </body>
 </html>
