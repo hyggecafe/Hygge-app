@@ -397,13 +397,20 @@ const OPT_DEF = {
   sugar: {n: 'السكر', en: 'Sugar', v: [['بدون', 0, 'None'], ['قليل', 0, 'Less'], ['عادي', 0, 'Normal'], ['زيادة', 0, 'Extra']], def: 2},
   extra: {n: 'إضافات', en: 'Extras', multi: true, v: [['شوت إضافي', 0.4, 'Extra shot'], ['سيرب فانيلا', 0.2, 'Vanilla syrup'], ['سيرب كراميل', 0.2, 'Caramel syrup'], ['كريمة', 0.2, 'Cream']]}};
 let OPT = OPT_DEF, OPT_ORD = Object.keys(OPT_DEF);
-const optIn = d => { if (!d || !d.g) return; const g = {}; for (const [k, x] of Object.entries(d.g)) if (x && Array.isArray(x.v)) g[k] = {n: x.n || '', en: x.en || '', multi: !!x.multi, def: +x.def || 0, off: !!x.off, v: x.v.map(c => [c.n || '', +c.p || 0, c.en || '', !!c.off, !!c.del])}; OPT = g; OPT_ORD = (d.ord || []).filter(k => g[k]).concat(Object.keys(g).filter(k => !(d.ord || []).includes(k))); };
+/* Cafés made before the template kept options as {groups: {k: {n, multi, def, ord, off, del, v: [{n, d, off}]}}} on top of the defaults,
+   and items as p.opts / p.optOff. Read that shape too; the next save in the editor writes the new one. */
+const optOld = d => { const g = {}, o = {}; Object.entries(OPT_DEF).forEach(([k, x], i) => { g[k] = {n: x.n, en: x.en || '', multi: !!x.multi, def: x.def || 0, off: false, v: x.v.map(c => ({n: c[0], en: c[2] || '', p: c[1], off: false, del: false}))}; o[k] = i; });
+  Object.entries(d.groups || {}).forEach(([k, x]) => { if (!x || typeof x !== 'object') return; const b = g[k] || {}; g[k] = {n: x.n ?? b.n ?? '', en: b.en || '', multi: !!(x.multi ?? b.multi), def: +x.def || 0, off: !!x.off || !!x.del, v: Array.isArray(x.v) ? x.v.map((c, i) => ({n: String(c.n ?? ''), en: b.v?.[i]?.n === c.n ? b.v[i].en : '', p: +c.d || 0, off: false, del: !!c.off})) : b.v || []}; o[k] = +(x.ord ?? 99); });
+  return {g, ord: Object.keys(g).sort((a, b) => o[a] - o[b])}; };
+const ogOf = p => Array.isArray(p.og) ? p.og : Array.isArray(p.opts) ? p.opts : catOpts(p);
+const oxOf = p => Array.isArray(p.ox) ? p.ox : Array.isArray(p.og) ? [] : Array.isArray(p.optOff) ? p.optOff : [];
+const optIn = d => { if (d && !d.g && d.groups) d = optOld(d); if (!d || !d.g) return; const g = {}; for (const [k, x] of Object.entries(d.g)) if (x && Array.isArray(x.v)) g[k] = {n: x.n || '', en: x.en || '', multi: !!x.multi, def: +x.def || 0, off: !!x.off, v: x.v.map(c => [c.n || '', +c.p || 0, c.en || '', !!c.off, !!c.del])}; OPT = g; OPT_ORD = (d.ord || []).filter(k => g[k]).concat(Object.keys(g).filter(k => !(d.ord || []).includes(k))); };
 const optOut = () => ({g: Object.fromEntries(Object.entries(OPT).map(([k, x]) => [k, {n: x.n, en: x.en || '', multi: !!x.multi, def: x.def || 0, off: !!x.off, v: x.v.map(c => ({n: c[0], p: +c[1] || 0, en: c[2] || '', off: !!c[3], del: !!c[4]}))}])), ord: OPT_ORD.filter(k => OPT[k])});
 try { optIn(JSON.parse(localStorage.getItem('lc.opts') || 'null')); } catch (e) {}
 const catOpts = p => ({hot: ['size', 'milk', 'sugar', 'extra'], cold: ['size', 'milk', 'sugar', 'extra'], spec: ['sugar'], sweet: []})[p.cat] ?? ['size', 'sugar'];
-const optVis = (p, k, i) => { const c = OPT[k]?.v[i]; return !!c && !c[3] && !c[4] && !(p.ox || []).includes(k + ':' + i); };
+const optVis = (p, k, i) => { const c = OPT[k]?.v[i]; return !!c && !c[3] && !c[4] && !oxOf(p).includes(k + ':' + i); };
 const optIdx = (p, k) => (OPT[k]?.v || []).map((c, i) => i).filter(i => optVis(p, k, i));
-const optsFor = p => (Array.isArray(p.og) ? p.og : catOpts(p)).filter(k => OPT[k] && !OPT[k].off && optIdx(p, k).length);
+const optsFor = p => ogOf(p).filter(k => OPT[k] && !OPT[k].off && optIdx(p, k).length);
 const optDef = (p, k) => { const o = OPT[k]; if (o.multi) return []; const vis = optIdx(p, k); return vis.includes(o.def) ? o.def : vis[0]; };
 const defSel = p => { const s = {}; optsFor(p).forEach(k => s[k] = optDef(p, k)); return s; };
 const optP = (k, i) => +OPT[k]?.v[i]?.[1] || 0;
@@ -1845,7 +1852,7 @@ function prodForm(id) {
   <div class="row"><button class="btn pri sp">حفظ</button>${id ? `<button type="button" class="btn" data-del-prod="${id}"><i data-lucide="trash-2"></i></button>` : ''}</div></form>`, el => {
     let img = p.img || '';
     const W = optOut(), fresh = new Set(); let edit = null;
-    let og = (Array.isArray(p.og) ? p.og : catOpts(p)).filter(k => W.g[k]), ox = [...(p.ox || [])];
+    let og = ogOf(p).filter(k => W.g[k]), ox = [...oxOf(p)];
     const drawOg = () => { $('#pog', el).innerHTML = W.ord.filter(k => W.g[k]).map(k => { const g = W.g[k], on = og.includes(k);
       if (edit === k) return `<div class="pog-g oe-g oe">${oeGroup(W, k)}</div>`;
       return `<div class="pog-g ${on ? '' : 'off'}"><div class="row"><label class="chk sp"><input type="checkbox" data-pg="${k}" ${on ? 'checked' : ''}> <b>${esc(g.n)}</b>${g.off ? ' <span class="pill g">مخفية للكل</span>' : ''}</label><button type="button" class="btn sm ghost" data-pedit="${k}"><i data-lucide="pencil"></i> تعديل</button></div><div class="opts">${g.v.map((c, i) => c.del ? '' : `<button type="button" class="opt ${on && !ox.includes(k + ':' + i) && !c.off ? 'on' : ''}" data-px="${k}:${i}" ${c.off || !on ? 'disabled' : ''} ${c.off ? 'title="مخفي للكل"' : ''}>${esc(c.n)}${+c.p ? `<small>${c.p > 0 ? '+' : ''}${omr(c.p)}</small>` : ''}</button>`).join('')}</div></div>`; }).join('') + `<button type="button" class="btn block" data-pnew><i data-lucide="plus"></i> مجموعة خيارات جديدة</button>`; icons(); };
