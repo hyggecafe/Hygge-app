@@ -1,13 +1,13 @@
 {
-  "name": "Hygge Coffee & More",
-  "short_name": "Hygge",
-  "description": "تابع طلبك من هايجي كافيه",
+  "name": "Cafe",
+  "short_name": "Cafe",
+  "description": "تابع طلبك من المقهى",
   "lang": "ar",
   "dir": "rtl",
   "scope": "./",
   "display": "standalone",
   "background_color": "#fcf8ef",
-  "theme_color": "#353535",
+  "theme_color": "#930918",
   "icons": [
     {
       "src": "icon-192.png",

@@ -1,5 +1,5 @@
 {
-  "name": "local-cafe-functions",
+  "name": "cafe-functions",
   "private": true,
   "main": "index.js",
   "engines": {
