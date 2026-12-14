@@ -3,6 +3,8 @@ export const DICT = {
   '؟ ما بيظهر في المنيو بعدها. الطلبات والفواتير القديمة تبقى':'? It will no longer show on the menu. Past orders and invoices stay',
   'تم حذف الصنف':'Item deleted',
   'حذف الصنف':'Delete item',
+  'السعر يُضاف على سعر الصنف (بالسالب للتخفيض، مثل -0.200 للحجم الصغير)':'The price is added to the item price (negative to lower it, e.g. -0.200 for a small size)',
+  'المجموعات هنا لهذا الصنف بس وما تظهر في أصناف ثانية. اضغط «مجموعة خيارات جديدة» عشان تضيف مثلاً الحجم أو نوع الحليب':'Groups here belong to this item only and do not show on other items. Tap «New option group» to add e.g. size or milk type',
   '، نقّص الكمية':', lower the quantity',
   'الكمية المتوفرة':'Quantity in stock',
   'كل طلب ينقص منها، ولما توصل صفر يطلع الصنف «غير متوفر» للزبائن لين تضيف كمية جديدة. اكتب 0 عشان تخليه غير متوفر الحين، وخلها فاضية إذا ما تبي حد':'Each order lowers it. At zero customers see the item as «Unavailable» until you add more. Type 0 to make it unavailable now, or leave it empty for no limit',
